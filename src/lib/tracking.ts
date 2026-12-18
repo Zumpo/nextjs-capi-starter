@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { extractTrackingContext, generateEventId } from '@zumpo/tracking/next';
+import { generateEventId } from '@zumpo/tracking/next';
+import { extractRequestUser } from '@zumpo/tracking/next/server';
 import { ZumpoClient, type Schemas, type TrackResult } from '@zumpo/sdk';
 
 export interface PurchaseCheckoutInput {
@@ -65,7 +66,7 @@ function getClient(): ZumpoClient {
 
 /**
  * Forwards a server-side Purchase conversion to Zumpo (`POST /v1/events`),
- * enriching the event with first-party cookies (_zmp_id, _fbp, _fbc, _ttp),
+ * enriching the event with first-party cookies (_zid, _fbp, _fbc, _ttp),
  * ad click IDs (gclid, ttclid), client IP, and User-Agent from the request.
  */
 export async function forwardPurchaseConversion(
@@ -78,24 +79,20 @@ export async function forwardPurchaseConversion(
   }
 
   const eventId = input.eventId?.trim() || buildDeterministicEventId(input.orderId);
-  const context = extractTrackingContext(request.headers, undefined, {
-    pageUrl: input.sourceUrl ?? request.headers.get('referer') ?? undefined,
-  });
-
-  // Synthesize Meta _fbc when only fbclid is present on the landing URL.
-  const fbc =
-    context.fbc ??
-    (context.fbclid ? `fb.1.${Math.floor(Date.now() / 1000)}.${context.fbclid}` : undefined);
-
+  const { user, sourceUrl } = extractRequestUser({ headers: request.headers });
+  const pageUrl = input.sourceUrl ?? sourceUrl;
+  const query = pageUrl && URL.canParse(pageUrl) ? new URL(pageUrl).searchParams : undefined;
+  // Keep the SDK's nested attribution shape so the collector can validate the IDs.
+  // A persisted click takes precedence over a parameter on a later page.
+  const clickIds: Schemas['EventClickIdsDto'] = { ...user.clickIds };
+  const fbclid = query?.get('fbclid')?.trim();
+  if (!clickIds.fbc && fbclid) clickIds.fbc = `fb.1.${Date.now()}.${fbclid}`;
+  for (const key of ['gclid', 'ttclid'] as const) {
+    const value = query?.get(key)?.trim();
+    if (!clickIds[key] && value) clickIds[key] = value;
+  }
+  const capturedClickIds = Object.keys(clickIds);
   const destinations = resolveConfiguredDestinations();
-  const capturedClickIds = [
-    context.fbp ? 'fbp' : null,
-    fbc ? 'fbc' : null,
-    context.gclid ? 'gclid' : null,
-    context.ttp ? 'ttp' : null,
-    context.ttclid ? 'ttclid' : null,
-  ].filter((name): name is string => name !== null);
-
   const result = await getClient().track('Purchase', {
     profileId,
     eventId,
@@ -103,19 +100,13 @@ export async function forwardPurchaseConversion(
     value: input.value,
     currency: input.currency,
     actionSource: 'web',
-    sourceUrl: input.sourceUrl ?? context.pageUrl,
+    sourceUrl: pageUrl,
     idempotencyKey: eventId,
     ...(destinations ? { destinations } : {}),
     user: {
+      ...user,
       ...(input.email ? { email: input.email } : {}),
-      ...(context.clientIp ? { ip: context.clientIp } : {}),
-      ...(context.userAgent ? { userAgent: context.userAgent } : {}),
-      ...(context.visitorId ? { visitorId: context.visitorId } : {}),
-      ...(context.fbp ? { fbp: context.fbp } : {}),
-      ...(fbc ? { fbc } : {}),
-      ...(context.gclid ? { gclid: context.gclid } : {}),
-      ...(context.ttp ? { ttp: context.ttp } : {}),
-      ...(context.ttclid ? { ttclid: context.ttclid } : {}),
+      ...(capturedClickIds.length ? { clickIds } : {}),
     },
     properties: {
       orderId: input.orderId,

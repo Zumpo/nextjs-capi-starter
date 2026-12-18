@@ -6,6 +6,8 @@ Drop-in Next.js App Router template for **first-party server-side conversion tra
 
 Built with [`@zumpo/tracking`](https://docs.zumpo.io) and [`@zumpo/sdk`](https://docs.zumpo.io).
 
+[Try the interactive demo](https://capi-event-lab.vercel.app/). It compares matching and mismatched event IDs locally without submitting a payment or tracking request.
+
 ## Architecture
 
 ```text
@@ -14,10 +16,10 @@ Browser (your-domain.com)
   ├── POST /zt/e      ──▶ Rewritten first-party collector (no third-party script blockers)
   │                       Strips app auth/session cookies; forwards only allowlisted ad cookies
   └── POST /api/checkout
-        │  Sends deterministic eventId (`order_<orderId>`) matching browser `zumpoTrack('Purchase', ...)`
+        │  Reuses the eventId returned by the browser call to `zumpoTrack('Purchase', ...)`
         ▼
       app/api/checkout/route.ts
-        ├── Extracts _zmp_id, _fbp, _fbc, _ttp, gclid, ttclid, client IP & User-Agent
+        ├── Extracts _zid, _fbp, _fbc, _ttp, gclid, ttclid, client IP & User-Agent
         └── Forwards server-side Purchase event via @zumpo/sdk -> Meta CAPI / Google Ads / TikTok
 ```
 
@@ -27,8 +29,8 @@ Browser (your-domain.com)
    - Serves the collector script from your own domain (`/zt/z.js`) and posts events to `/zt/e`, avoiding Safari ITP truncation and third-party tracker blockers.
    - Enforces a streaming 16 KiB payload limit, allowlists only ad/collector cookies (`_z*`, `_fbp`, `_fbc`, `_ttp`, `_gcl_*`, etc.), and signs `Zumpo-Forwarded` with HMAC-SHA256 when `ZUMPO_PROXY_SECRET` is configured.
 2. **Deterministic `event_id` deduplication**:
-   - Both the browser `zumpoTrack('Purchase', { eventId, ... })` call and the server `POST /api/checkout` call use the exact same deterministic `eventId` derived from your order ID (`order_<id>`).
-   - Meta, Google, and TikTok automatically deduplicate the browser hit and server hit into a single high-EMQ conversion.
+   - The browser passes the ID returned by `zumpoTrack` to `POST /api/checkout`. If a server-only request omits it, the handler derives a stable fallback from the order ID.
+   - Matching IDs help destinations that support deduplication identify repeated events.
 3. **Server-side PII normalization & hashing**:
    - Raw customer email and click IDs are sent over TLS to Zumpo, which normalizes and SHA-256 hashes identifiers per destination specification.
 
