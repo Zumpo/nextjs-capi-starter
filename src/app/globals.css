@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-ibm-plex-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --wb-bg: #070b0e;
+  --wb-panel: #0d1318;
+  --wb-card: #121a21;
+}
+
+html,
+body {
+  background-color: var(--wb-bg);
+  color: #edf2f7;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.wb-panel {
+  background: linear-gradient(180deg, rgba(16, 23, 30, 0.94) 0%, rgba(12, 18, 23, 0.98) 100%);
+  box-shadow:
+    0 0 0 1px rgba(148, 163, 184, 0.12),
+    0 1px 0 0 rgba(255, 255, 255, 0.04) inset,
+    0 20px 44px -26px rgba(0, 0, 0, 0.92);
+}
+
+.wb-card {
+  background-color: #10171e;
+  box-shadow:
+    0 0 0 1px rgba(148, 163, 184, 0.11),
+    0 10px 24px -18px rgba(0, 0, 0, 0.85);
+}
+
+.wb-inset {
+  background-color: #080d11;
+  box-shadow:
+    0 0 0 1px rgba(148, 163, 184, 0.1),
+    0 1px 3px rgba(0, 0, 0, 0.55) inset;
+}
+
+@keyframes wbReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-wb-in {
+  animation: wbReveal 340ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.wb-stagger-1 {
+  animation-delay: 40ms;
+}
+
+.wb-stagger-2 {
+  animation-delay: 120ms;
+}
+
+.wb-press {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.wb-press:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-wb-in {
+    animation: none;
+  }
+  .wb-press:active:not(:disabled) {
+    transform: none;
+  }
+}
