@@ -1,0 +1,29 @@
+{
+  "name": "nextjs-capi-starter",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "First-party Next.js App Router /zt Conversions API proxy with deterministic event_id deduplication for Meta CAPI, Google Ads, and TikTok Events API powered by @zumpo/tracking and @zumpo/sdk.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@zumpo/sdk": "^0.4.0",
+    "@zumpo/tracking": "^0.2.0",
+    "next": "^15.3.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.8.3"
+  }
+}
